@@ -119,18 +119,3 @@
 .recharts-text.recharts-label {
   fill: black;
 }
-
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.animate-fade-in {
-  animation: fadeIn 6s ease-in-out forwards;
-}
-@keyframes fadeInSlow {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.animate-fade-in-slow {
-  animation: fadeInSlow 7.2s ease-in-out forwards;
-}

@@ -3,8 +3,8 @@
 import { useUser } from '@/firebase';
 import { signInAnonymously, User } from 'firebase/auth';
 import { createContext, useContext, useEffect, ReactNode } from 'react';
-import { NoctisSplashScreen } from '@/components/sleep/NoctisSplashScreen';
 import { useAuth as useFirebaseAuth } from '@/firebase';
+import { Loader2 } from 'lucide-react';
 
 interface AuthContextType {
   user: User | null;
@@ -29,14 +29,22 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [loading, user, userError, auth]);
 
   if (loading || (!user && !userError)) {
-    return <NoctisSplashScreen />;
+    return (
+      <div className="flex h-svh w-full flex-col items-center justify-center bg-black text-primary">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
   }
 
   // If there's an error during the initial auth check, we can show an error UI.
   // For now, we'll just show the splash screen indefinitely to prevent a crash.
   if (userError) {
      console.error("Firebase auth error:", userError);
-     return <NoctisSplashScreen />;
+     return (
+        <div className="flex h-svh w-full flex-col items-center justify-center bg-black text-primary">
+          <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+      );
   }
 
   return (
