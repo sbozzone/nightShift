@@ -36,6 +36,7 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
   const [lastLogId, setLastLogId] = useState<string | null>(null);
   const [showCaffeineWarning, setShowCaffeineWarning] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [timeOffset, setTimeOffset] = useState(0);
 
   useEffect(() => {
     if (user && firestore) {
@@ -47,11 +48,11 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
     }
   }, [user, firestore])
 
-  const handleIntakeLog = async (item: (typeof intakeIcons)[0], timeOffsetHours: number) => {
+  const handleIntakeLog = async (item: (typeof intakeIcons)[0]) => {
       if (!user || !firestore) return;
 
       const eventTime = new Date();
-      eventTime.setHours(eventTime.getHours() - timeOffsetHours);
+      eventTime.setHours(eventTime.getHours() - timeOffset);
       
       if (item.name === 'Alcohol') {
         setAlcoholConsumed(true);
@@ -113,7 +114,7 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
             <Label className="text-lg">Last Intake</Label>
              <div className="grid grid-cols-3 gap-2">
                 {intakeIcons.map((item) => (
-                    <Button key={item.name} variant="outline" className="flex-col h-20" onClick={() => handleIntakeLog(item, 0)}>
+                    <Button key={item.name} variant="outline" className="flex-col h-20" onClick={() => handleIntakeLog(item)}>
                         {item.icon}
                         <span>{item.name}</span>
                     </Button>
@@ -125,7 +126,12 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
                     <p>Caffeine after 2 PM may impact sleep.</p>
                 </div>
             )}
-            <ToggleGroup type="single" defaultValue='0' className='w-full'>
+            <ToggleGroup 
+                type="single" 
+                defaultValue='0' 
+                className='w-full'
+                onValueChange={(value) => setTimeOffset(parseInt(value, 10) || 0)}
+            >
                 <ToggleGroupItem value="0" aria-label="Now" className='flex-1'>Now</ToggleGroupItem>
                 <ToggleGroupItem value="1" aria-label="-1 Hour" className='flex-1'>-1hr</ToggleGroupItem>
                 <ToggleGroupItem value="2" aria-label="-2 Hours" className='flex-1'>-2hr</ToggleGroupItem>
