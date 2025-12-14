@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { SleepLog } from '@/types/sleep-log';
 import { PreSleepScreen } from '@/components/sleep/PreSleepScreen';
 import { InBedScreen } from '@/components/sleep/InBedScreen';
@@ -9,6 +9,8 @@ import { MorningScreen } from '@/components/sleep/MorningScreen';
 import { SleepSummary } from '@/components/sleep/SleepSummary';
 import { AllLogs } from '@/components/sleep/AllLogs';
 import { ClinicalInsightsDashboard } from '@/components/dashboard/ClinicalInsightsDashboard';
+import { useAuth } from '@/components/providers/auth-provider';
+import { SplashScreen } from '@/components/SplashScreen';
 
 export type SleepState = 'PRE_SLEEP' | 'IN_BED' | 'SLEEPING' | 'AWAKE_MORNING' | 'POST_SLEEP_SUMMARY' | 'ALL_LOGS' | 'CLINICAL_INSIGHTS';
 
@@ -16,6 +18,40 @@ export default function Home() {
   const [sleepState, setSleepState] = useState<SleepState>('PRE_SLEEP');
   const [logId, setLogId] = useState<string | null>(null);
   const [currentLog, setCurrentLog] = useState<SleepLog | null>(null);
+  const [showSplash, setShowSplash] = useState(true);
+
+  const { user, loading: authLoading } = useAuth();
+
+  useEffect(() => {
+    const splashTimer = setTimeout(() => {
+      // After 3 seconds, the splash screen can be hidden if auth is ready.
+      if (!authLoading) {
+        setShowSplash(false);
+      }
+    }, 3000);
+
+    // If auth finishes loading before 3 seconds, we wait for the timer.
+    // If auth takes longer, this effect will re-run when authLoading becomes false.
+    if (!authLoading) {
+       // If the timer is still running, let it finish. If not, hide splash.
+       const timePassed = performance.now() - (window as any).splashLoadTime > 3000;
+       if (timePassed) {
+         setShowSplash(false);
+       }
+    }
+    
+    // Store initial time to measure 3 seconds
+    if (!(window as any).splashLoadTime) {
+      (window as any).splashLoadTime = performance.now();
+    }
+
+    return () => clearTimeout(splashTimer);
+  }, [authLoading]);
+
+
+  if (showSplash) {
+    return <SplashScreen />;
+  }
 
   const handleNewLog = (id: string) => {
     setLogId(id);

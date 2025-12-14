@@ -1,10 +1,9 @@
 'use client';
 
-import { useUser } from '@/firebase';
+import { useUser as useFirebaseUser } from '@/firebase';
 import { signInAnonymously, User } from 'firebase/auth';
 import { createContext, useContext, useEffect, ReactNode } from 'react';
 import { useAuth as useFirebaseAuth } from '@/firebase';
-import { Loader2 } from 'lucide-react';
 
 interface AuthContextType {
   user: User | null;
@@ -14,7 +13,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({ user: null, loading: true });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const { user, isUserLoading: loading, userError } = useUser();
+  const { user, isUserLoading: loading, userError } = useFirebaseUser();
   const auth = useFirebaseAuth();
 
   useEffect(() => {
@@ -28,25 +27,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [loading, user, userError, auth]);
 
-  if (loading || (!user && !userError)) {
-    return (
-      <div className="flex h-svh w-full flex-col items-center justify-center bg-black text-primary">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    );
-  }
-
-  // If there's an error during the initial auth check, we can show an error UI.
-  // For now, we'll just show the splash screen indefinitely to prevent a crash.
-  if (userError) {
-     console.error("Firebase auth error:", userError);
-     return (
-        <div className="flex h-svh w-full flex-col items-center justify-center bg-black text-primary">
-          <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
-      );
-  }
-
+  // We pass the loading state and user from our firebase hook to the context.
+  // The splash screen logic will now be handled in the page itself,
+  // this provider's only job is to ensure anonymous sign-in happens.
   return (
     <AuthContext.Provider value={{ user, loading }}>
       {children}
