@@ -19,6 +19,11 @@ interface LogEditorProps {
   onClose: (didUpdate: boolean) => void;
 }
 
+const toDateSafe = (timestamp: any): Date | null => {
+  if (!timestamp) return null;
+  return timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+};
+
 export function LogEditor({ date, log, onClose }: LogEditorProps) {
   const { user } = useAuth();
   const firestore = useFirestore();
@@ -26,10 +31,16 @@ export function LogEditor({ date, log, onClose }: LogEditorProps) {
 
   // Form state
   const [alcoholConsumed, setAlcoholConsumed] = useState(log?.alcohol_consumed || false);
-  const [bedTime, setBedTime] = useState(() => log?.timestamps.in_bed ? format(toDate(log.timestamps.in_bed), 'HH:mm') : '22:00');
-  const [wakeTime, setWakeTime] = useState(() => log?.timestamps.wake_up_morning ? format(toDate(log.timestamps.wake_up_morning), 'HH:mm') : '06:00');
+  const [bedTime, setBedTime] = useState(() => {
+    const bedTimestamp = toDateSafe(log?.timestamps.in_bed);
+    return bedTimestamp ? format(bedTimestamp, 'HH:mm') : '22:00';
+  });
+  const [wakeTime, setWakeTime] = useState(() => {
+    const wakeTimestamp = toDateSafe(log?.timestamps.wake_up_morning);
+    return wakeTimestamp ? format(wakeTimestamp, 'HH:mm') : '06:00';
+  });
   const [voidCount, setVoidCount] = useState(() => log?.events.filter(e => e.type === 'urination').length || 0);
-  const [notes, setNotes] = useState(''); // Assuming a new field for paper notes would be needed.
+  const [notes, setNotes] = useState(log?.notes || '');
 
   const handleSave = async () => {
     if (!user || !firestore) return;
@@ -48,7 +59,7 @@ export function LogEditor({ date, log, onClose }: LogEditorProps) {
       bedTime: bedDateTime,
       wakeTime: wakeDateTime,
       voids: voidCount,
-      notes: notes, // You might need to add a 'notes' field to your SleepLog type
+      notes: notes,
     };
     
     await upsertSleepLog(firestore, user.uid, data);

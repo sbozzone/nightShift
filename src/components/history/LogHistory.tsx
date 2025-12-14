@@ -15,6 +15,13 @@ interface LogHistoryProps {
   onBack: () => void;
 }
 
+const toDateSafe = (timestamp: any): Date | null => {
+  if (!timestamp) return null;
+  // Firestore timestamps can be objects with toDate, or already Date objects
+  return timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+};
+
+
 export function LogHistory({ onBack }: LogHistoryProps) {
   const { user } = useAuth();
   const firestore = useFirestore();
@@ -51,7 +58,10 @@ export function LogHistory({ onBack }: LogHistoryProps) {
   };
 
   if (isEditorOpen && selectedDate) {
-    const existingLog = logs.find(log => isSameDay(toDate(log.date), selectedDate));
+    const existingLog = logs.find(log => {
+      const logDate = toDateSafe(log.date);
+      return logDate && isSameDay(logDate, selectedDate);
+    });
     return (
       <LogEditor
         date={selectedDate}
@@ -84,7 +94,10 @@ export function LogHistory({ onBack }: LogHistoryProps) {
         ) : (
           <div className="space-y-2">
             {past30Days.map(date => {
-              const logExists = logs.some(log => isSameDay(toDate(log.date), date));
+              const logExists = logs.some(log => {
+                const logDate = toDateSafe(log.date);
+                return logDate && isSameDay(logDate, date);
+              });
               return (
                 <Card key={date.toISOString()} className="cursor-pointer hover:bg-gray-100" onClick={() => handleDateClick(date)}>
                   <CardContent className="p-4 flex items-center justify-between">

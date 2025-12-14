@@ -8,7 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ScatterChart, Scatter, Label as RechartsLabel, LineChart, Line } from 'recharts';
 import { useAnalytics, TimeRange } from '@/hooks/use-analytics';
 import { ArrowLeft, Loader2, Wine, AlertTriangle } from 'lucide-react';
-import { format, toDate } from 'date-fns';
+import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Badge } from '../ui/badge';
 
@@ -27,6 +27,12 @@ const KpiCard = ({ title, value, unit }: { title: string; value: string; unit?: 
     </CardContent>
   </Card>
 );
+
+const toDateSafe = (timestamp: any): Date | null => {
+  if (!timestamp) return null;
+  return timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+};
+
 
 export function ClinicalInsightsDashboard({ onBack }: ClinicalInsightsDashboardProps) {
   const [timeRange, setTimeRange] = useState<TimeRange>('Last 30 Days');
@@ -228,12 +234,15 @@ export function ClinicalInsightsDashboard({ onBack }: ClinicalInsightsDashboardP
                         <TableBody>
                             {logs.map(log => {
                                 const voidCount = log.events.filter(e => e.type === 'urination').length;
+                                const logDate = toDateSafe(log.date);
+                                const inBedTime = toDateSafe(log.timestamps.in_bed);
+                                const wakeUpTime = toDateSafe(log.timestamps.wake_up_morning);
                                 return (
                                     <TableRow key={log.id} className={cn(voidCount > 2 ? 'bg-red-100 text-red-900' : '')}>
-                                        <TableCell>{format(toDate(log.date), 'MM/dd/yy')}</TableCell>
+                                        <TableCell>{logDate ? format(logDate, 'MM/dd/yy') : 'N/A'}</TableCell>
                                         <TableCell>{log.alcohol_consumed ? <Wine className="h-5 w-5" /> : 'No'}</TableCell>
-                                        <TableCell>{log.timestamps.in_bed ? format(log.timestamps.in_bed.toDate(), 'p') : 'N/A'}</TableCell>
-                                        <TableCell>{log.timestamps.wake_up_morning ? format(log.timestamps.wake_up_morning.toDate(), 'p') : 'N/A'}</TableCell>
+                                        <TableCell>{inBedTime ? format(inBedTime, 'p') : 'N/A'}</TableCell>
+                                        <TableCell>{wakeUpTime ? format(wakeUpTime, 'p') : 'N/A'}</TableCell>
                                         <TableCell>{voidCount}</TableCell>
                                     </TableRow>
                                 )
