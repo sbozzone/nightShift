@@ -39,7 +39,7 @@ export type SleepLog = {
     out_of_bed?: Timestamp;
   };
   events: Omit<SleepEvent, 'id' | 'sleepLogId'>[];
-  intake_events?: Omit<IntakeEvent, 'id' | 'sleepLogId'>[];
+  intake_events: Omit<IntakeEvent, 'id' | 'sleepLogId'>[];
   sleep_metrics: {
     used_alarm?: boolean;
     sleep_quality_rating?: number;

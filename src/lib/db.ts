@@ -42,6 +42,7 @@ export const startNewLog = async (db: Firestore, userId: string, alcohol_consume
     temp_unit: 'F', // Defaulting to F for now
     timestamps: { in_bed: serverTimestamp() as Timestamp },
     events: [],
+    intake_events: [],
     sleep_metrics: {},
   };
   // Using addDoc directly because we need the ID back.
@@ -67,13 +68,13 @@ export const addSleepEvent = async (db: Firestore, userId: string, logId: string
 
 
 export const addIntakeEvent = async (db: Firestore, userId: string, logId: string, item_type: IntakeType, category: IntakeCategory, eventTime: Date) => {
-    const intakeCollectionRef = collection(db, 'users', userId, 'sleep_logs', logId, 'intake_logs');
+    const logRef = doc(db, 'users', userId, 'sleep_logs', logId);
     const newIntakeEvent: Omit<IntakeEvent, 'id' | 'sleepLogId'> = {
         timestamp: Timestamp.fromDate(eventTime),
         category,
         item_type
     };
-    await addDoc(intakeCollectionRef, newIntakeEvent);
+    await updateDoc(logRef, { intake_events: arrayUnion(newIntakeEvent) });
 };
 
 
@@ -92,7 +93,12 @@ export const getSleepLog = async(db: Firestore, userId: string, logId: string) :
     const logRef = doc(db, 'users', userId, 'sleep_logs', logId);
     const docSnap = await getDoc(logRef);
     if(docSnap.exists()){
-        return {id: docSnap.id, ...docSnap.data()} as SleepLog
+        const logData = {id: docSnap.id, ...docSnap.data()} as SleepLog
+        // Also fetch intake events
+        const intakeLogsCollection = collection(db, 'users', userId, 'sleep_logs', logId, 'intake_logs');
+        const intakeSnapshot = await getDocs(intakeLogsCollection);
+        logData.intake_events = intakeSnapshot.docs.map(intakeDoc => intakeDoc.data() as Omit<IntakeEvent, 'id' | 'sleepLogId'>);
+        return logData;
     }
     return null
 }
@@ -102,9 +108,31 @@ export const getAllSleepLogs = async (db: Firestore, userId: string): Promise<Sl
   const logsCollection = collection(db, 'users', userId, 'sleep_logs');
   const q = query(logsCollection, orderBy('date', 'desc'));
   const querySnapshot = await getDocs(q);
-  const logs: SleepLog[] = [];
-  querySnapshot.forEach((doc) => {
-    logs.push({ id: doc.id, ...doc.data() } as SleepLog);
-  });
+  
+  const logs: SleepLog[] = await Promise.all(querySnapshot.docs.map(async (docSnap) => {
+    const logData = { id: docSnap.id, ...docSnap.data() } as SleepLog;
+    
+    // Fetch subcollection for intake_events
+    // Note: The original implementation in addIntakeEvent added to a subcollection, 
+    // but the data model seems to have intake_events as an array on the sleep_log document.
+    // We will query the subcollection as it's more scalable.
+    const intakeLogsCollection = collection(db, 'users', userId, 'sleep_logs', docSnap.id, 'intake_logs');
+    try {
+        const intakeSnapshot = await getDocs(intakeLogsCollection);
+        logData.intake_events = intakeSnapshot.docs.map(intakeDoc => intakeDoc.data() as Omit<IntakeEvent, 'id' | 'sleepLogId'>);
+    } catch (e) {
+        logData.intake_events = []; // Default to empty array on error
+    }
+
+    // If intake_events is still missing on the logData (because it's an array field, not a subcollection)
+    // we ensure it's at least an empty array to prevent downstream errors.
+    if (!logData.intake_events) {
+        logData.intake_events = [];
+    }
+
+
+    return logData;
+  }));
+
   return logs;
 };
