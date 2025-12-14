@@ -8,7 +8,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { getAllSleepLogs, deleteSleepLog } from '@/lib/db';
 import type { SleepLog } from '@/types/sleep-log';
 import { format } from 'date-fns';
-import { Loader2, ArrowLeft, Clipboard, Check, LineChart, Trash2, Star } from 'lucide-react';
+import { Loader2, ArrowLeft, Clipboard, Check, LineChart, Trash2, Star, Droplet } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -171,20 +171,27 @@ export function AllLogs({ onBack, onShowInsights }: AllLogsProps) {
                   {logs.map(log => {
                     const voidCount = log.events?.filter(e => e.type === 'urination').length ?? 0;
                     const rating = log.sleep_metrics?.sleep_quality_rating ?? 0;
+                    const isHighFrequency = voidCount > 2;
+
                     return (
                         <AccordionItem value={log.id} key={log.id}>
                             <div className="flex items-center">
-                                <AccordionTrigger className="text-lg flex-1 text-left">
-                                    <div>
+                                <AccordionTrigger className="text-lg flex-1 text-left py-2">
+                                    <div className='flex flex-col'>
                                         <div className="font-semibold">{format(new Date(log.date), 'eeee, MMMM do')}</div>
-                                        <div className={cn("flex items-center gap-3 text-sm font-normal text-muted-foreground", voidCount > 2 && "text-destructive")}>
-                                            <RatingDisplay rating={rating} />
-                                            <span>|</span>
-                                            <span>{voidCount} Voids</span>
+                                        <div className="flex items-center gap-4 text-sm font-normal text-muted-foreground mt-1">
+                                            <div className='flex items-center gap-1.5'>
+                                                <Star className="h-4 w-4" /> 
+                                                <span>{rating}/5</span>
+                                            </div>
+                                            <div className={cn('flex items-center gap-1.5', isHighFrequency && "text-destructive font-bold")}>
+                                                <Droplet className="h-4 w-4" /> 
+                                                <span>{voidCount} Voids</span>
+                                            </div>
                                         </div>
                                     </div>
                                 </AccordionTrigger>
-                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/80 ml-2" onClick={() => setLogToDelete(log.id)}>
+                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/80 ml-2" onClick={(e) => { e.stopPropagation(); setLogToDelete(log.id);}}>
                                     <Trash2 className="h-5 w-5" />
                                 </Button>
                             </div>
