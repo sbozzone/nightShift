@@ -61,8 +61,9 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
           </div>
 
           <Button
+            variant="outline"
             onClick={handleStartLog}
-            className="h-24 w-full text-2xl"
+            className="h-24 w-full text-2xl border-2 border-primary text-primary hover:bg-accent hover:text-primary"
             disabled={isLoading}
           >
             {isLoading ? (
