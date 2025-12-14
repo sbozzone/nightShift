@@ -3,7 +3,7 @@
 import { useUser } from '@/firebase';
 import { onAuthStateChanged, signInAnonymously, User } from 'firebase/auth';
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
+import { NoctisSplashScreen } from '@/components/sleep/NoctisSplashScreen';
 import { useAuth as useFirebaseAuth } from '@/firebase';
 
 interface AuthContextType {
@@ -43,11 +43,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [auth]);
 
   if (loading) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-black">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-      </div>
-    );
+    return <NoctisSplashScreen />;
   }
 
   return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;

@@ -82,3 +82,55 @@
     @apply bg-background text-foreground;
   }
 }
+
+.day-mode {
+  --background: 255 100% 100%;
+  --foreground: 0 0% 0%;
+  --card: 240 4.8% 95.9%;
+  --card-foreground: 222.2 47.4% 11.2%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222.2 47.4% 11.2%;
+  --primary: 222.2 47.4% 11.2%;
+  --primary-foreground: 210 40% 98%;
+  --secondary: 240 4.8% 95.9%;
+  --secondary-foreground: 222.2 47.4% 11.2%;
+  --muted: 240 4.8% 95.9%;
+  --muted-foreground: 240 3.8% 46.1%;
+  --accent: 240 4.8% 95.9%;
+  --accent-foreground: 222.2 47.4% 11.2%;
+  --destructive: 0 100% 50%;
+  --destructive-foreground: 210 40% 98%;
+  --border: 240 5.9% 90%;
+  --input: 240 5.9% 90%;
+  --ring: 222.2 47.4% 11.2%;
+}
+
+.day-mode-btn[data-variant="outline"] {
+  border-color: #e5e7eb;
+  color: #374151;
+}
+.day-mode-btn[data-variant="outline"]:hover {
+  background-color: #f3f4f6;
+}
+.day-mode-btn[data-variant="default"] {
+  background-color: #111827;
+  color: white;
+}
+.recharts-text.recharts-label {
+  fill: black;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-in-out forwards;
+}
+@keyframes fadeInSlow {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in-slow {
+  animation: fadeInSlow 0.8s ease-in-out forwards;
+}
