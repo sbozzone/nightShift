@@ -18,6 +18,7 @@ import {
   updateDoc,
   setDoc,
   limit,
+  deleteDoc,
 } from 'firebase/firestore';
 
 
@@ -135,4 +136,12 @@ export const getAllSleepLogs = async (db: Firestore, userId: string): Promise<Sl
   }));
 
   return logs;
+};
+
+export const deleteSleepLog = async (db: Firestore, userId: string, logId: string): Promise<void> => {
+  const logRef = doc(db, 'users', userId, 'sleep_logs', logId);
+  await deleteDoc(logRef);
+  // Note: This does not delete subcollections like `intake_logs` or `sleep_events`.
+  // For this app's current scale, this is acceptable. For a production app,
+  // a Cloud Function would be needed to recursively delete subcollections.
 };

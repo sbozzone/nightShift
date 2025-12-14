@@ -5,16 +5,26 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useAuth } from '@/components/providers/auth-provider';
-import { getAllSleepLogs } from '@/lib/db';
-import type { SleepLog, SleepEvent } from '@/types/sleep-log';
+import { getAllSleepLogs, deleteSleepLog } from '@/lib/db';
+import type { SleepLog } from '@/types/sleep-log';
 import { format } from 'date-fns';
-import { Loader2, ArrowLeft, Clipboard, Check, LineChart } from 'lucide-react';
+import { Loader2, ArrowLeft, Clipboard, Check, LineChart, Trash2 } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 
@@ -66,6 +76,7 @@ export function AllLogs({ onBack, onShowInsights }: AllLogsProps) {
   const [logs, setLogs] = useState<SleepLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCopied, setIsCopied] = useState(false);
+  const [logToDelete, setLogToDelete] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -94,53 +105,90 @@ export function AllLogs({ onBack, onShowInsights }: AllLogsProps) {
     });
   }
 
+  const handleDelete = async () => {
+    if (!user || !firestore || !logToDelete) return;
+    
+    try {
+      await deleteSleepLog(firestore, user.uid, logToDelete);
+      setLogs(prevLogs => prevLogs.filter(log => log.id !== logToDelete));
+      toast({ title: "Log deleted successfully." });
+    } catch (error) {
+      console.error("Failed to delete log:", error);
+      toast({ variant: "destructive", title: "Failed to delete log." });
+    } finally {
+      setLogToDelete(null);
+    }
+  };
+
   return (
-    <div className="flex h-full w-full max-w-2xl flex-col p-4">
-      <Card className="w-full flex-1 flex flex-col border-primary/50">
-        <CardHeader className="relative text-center">
-          <Button variant="ghost" size="icon" className="absolute left-4 top-1/2 -translate-y-1/2" onClick={onBack}>
-            <ArrowLeft className="h-6 w-6" />
-          </Button>
-          <CardTitle className="text-3xl font-bold">All Sleep Logs</CardTitle>
-          <CardDescription>Review your sleep history.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex-1 flex flex-col gap-4 overflow-hidden">
-          {isLoading ? (
-            <div className="flex-1 flex items-center justify-center">
-              <Loader2 className="h-10 w-10 animate-spin" />
-            </div>
-          ) : logs.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center">
-              <p className="text-lg text-muted-foreground">No sleep logs found.</p>
-            </div>
-          ) : (
-            <ScrollArea className="flex-1 pr-4">
-              <Accordion type="single" collapsible className="w-full">
-                {logs.map(log => (
-                  <AccordionItem value={log.id} key={log.id}>
-                    <AccordionTrigger className="text-lg">
-                      {format(new Date(log.date), 'eeee, MMMM do')}
-                    </AccordionTrigger>
-                    <AccordionContent className="text-base text-muted-foreground">
-                      <pre className="whitespace-pre-wrap font-sans">{formatLogForExport(log)}</pre>
-                    </AccordionContent>
-                  </AccordionItem>
-                ))}
-              </Accordion>
-            </ScrollArea>
-          )}
-          <div className="flex flex-col sm:flex-row gap-2">
-            <Button onClick={copyToClipboard} disabled={logs.length === 0} className="flex-1">
-              {isCopied ? <Check className="mr-2 h-5 w-5" /> : <Clipboard className="mr-2 h-5 w-5" />}
-              {isCopied ? 'Copied!' : 'Copy for Doctor'}
+    <>
+      <AlertDialog open={!!logToDelete} onOpenChange={(open) => !open && setLogToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete the sleep log entry.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <div className="flex h-full w-full max-w-2xl flex-col p-4">
+        <Card className="w-full flex-1 flex flex-col border-primary/50">
+          <CardHeader className="relative text-center">
+            <Button variant="ghost" size="icon" className="absolute left-4 top-1/2 -translate-y-1/2" onClick={onBack}>
+              <ArrowLeft className="h-6 w-6" />
             </Button>
-             <Button onClick={onShowInsights} disabled={logs.length === 0} className="flex-1">
-              <LineChart className="mr-2 h-5 w-5" />
-              Clinical Insights
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+            <CardTitle className="text-3xl font-bold">All Sleep Logs</CardTitle>
+            <CardDescription>Review your sleep history.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1 flex flex-col gap-4 overflow-hidden">
+            {isLoading ? (
+              <div className="flex-1 flex items-center justify-center">
+                <Loader2 className="h-10 w-10 animate-spin" />
+              </div>
+            ) : logs.length === 0 ? (
+              <div className="flex-1 flex items-center justify-center">
+                <p className="text-lg text-muted-foreground">No sleep logs found.</p>
+              </div>
+            ) : (
+              <ScrollArea className="flex-1 pr-4">
+                <Accordion type="single" collapsible className="w-full">
+                  {logs.map(log => (
+                    <AccordionItem value={log.id} key={log.id}>
+                        <div className="flex items-center">
+                            <AccordionTrigger className="text-lg flex-1">
+                                {format(new Date(log.date), 'eeee, MMMM do')}
+                            </AccordionTrigger>
+                            <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/80" onClick={() => setLogToDelete(log.id)}>
+                                <Trash2 className="h-5 w-5" />
+                            </Button>
+                        </div>
+                      <AccordionContent className="text-base text-muted-foreground">
+                        <pre className="whitespace-pre-wrap font-sans">{formatLogForExport(log)}</pre>
+                      </AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
+              </ScrollArea>
+            )}
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button onClick={copyToClipboard} disabled={logs.length === 0} className="flex-1">
+                {isCopied ? <Check className="mr-2 h-5 w-5" /> : <Clipboard className="mr-2 h-5 w-5" />}
+                {isCopied ? 'Copied!' : 'Copy for Doctor'}
+              </Button>
+               <Button onClick={onShowInsights} disabled={logs.length === 0} className="flex-1">
+                <LineChart className="mr-2 h-5 w-5" />
+                Clinical Insights
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </>
   );
 }
