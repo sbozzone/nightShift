@@ -2,7 +2,7 @@
 import { 
   updateDocumentNonBlocking,
 } from '@/firebase/non-blocking-updates';
-import type { SleepLog, SleepEvent, SleepEventType } from '@/types/sleep-log';
+import type { SleepLog, SleepEvent, SleepEventType, IntakeEvent, IntakeType, IntakeCategory } from '@/types/sleep-log';
 import {
   doc,
   collection,
@@ -17,14 +17,29 @@ import {
   addDoc,
   updateDoc,
   setDoc,
+  limit,
 } from 'firebase/firestore';
 
+
+export const getLatestSleepLog = async (db: Firestore, userId: string): Promise<SleepLog | null> => {
+    const logsCollection = collection(db, 'users', userId, 'sleep_logs');
+    const q = query(logsCollection, orderBy('date', 'desc'), limit(1));
+    const querySnapshot = await getDocs(q);
+    if (!querySnapshot.empty) {
+        const docSnap = querySnapshot.docs[0];
+        return { id: docSnap.id, ...docSnap.data() } as SleepLog;
+    }
+    return null;
+}
+
 // This function needs the db instance. Let's make the components pass it in.
-export const startNewLog = async (db: Firestore, userId: string, alcohol_consumed: boolean): Promise<string> => {
+export const startNewLog = async (db: Firestore, userId: string, alcohol_consumed: boolean, room_temperature: number): Promise<string> => {
   const newLog: Omit<SleepLog, 'id'> = {
     userId,
     alcohol_consumed,
     date: new Date().toISOString(),
+    room_temperature: room_temperature,
+    temp_unit: 'F', // Defaulting to F for now
     timestamps: { in_bed: serverTimestamp() as Timestamp },
     events: [],
     sleep_metrics: {},
@@ -43,27 +58,24 @@ export const updateLogTimestamp = async (db: Firestore, userId: string, logId: s
 
 export const addSleepEvent = async (db: Firestore, userId: string, logId: string, type: SleepEventType) => {
   const logRef = doc(db, 'users', userId, 'sleep_logs', logId);
-
-  // Firestore does not allow serverTimestamp in arrayUnion.
-  // We need to read the doc, update the array, and write it back.
-  // This is not ideal for concurrency but is the standard workaround.
-  const docSnap = await getDoc(logRef);
-
-  if (docSnap.exists()) {
-    const logData = docSnap.data() as SleepLog;
-    const newEvent: Omit<SleepEvent, 'id' | 'sleepLogId'> = {
-      type,
-      time: Timestamp.now(), // Use a client-side timestamp
-    };
-    const updatedEvents = [...(logData.events || []), newEvent];
-    
-    // Using updateDoc instead of our non-blocking wrapper here because
-    // this operation is part of a user interaction that gives feedback.
-    await updateDoc(logRef, { events: updatedEvents });
-  } else {
-    throw new Error("Sleep log not found!");
-  }
+  const newEvent: Omit<SleepEvent, 'id' | 'sleepLogId'> = {
+    type,
+    time: Timestamp.now(), // Use a client-side timestamp
+  };
+  await updateDoc(logRef, { events: arrayUnion(newEvent) });
 };
+
+
+export const addIntakeEvent = async (db: Firestore, userId: string, logId: string, item_type: IntakeType, category: IntakeCategory, eventTime: Date) => {
+    const intakeCollectionRef = collection(db, 'users', userId, 'sleep_logs', logId, 'intake_logs');
+    const newIntakeEvent: Omit<IntakeEvent, 'id' | 'sleepLogId'> = {
+        timestamp: Timestamp.fromDate(eventTime),
+        category,
+        item_type
+    };
+    await addDoc(intakeCollectionRef, newIntakeEvent);
+};
+
 
 export const finishLog = async (db: Firestore, userId: string, logId: string, used_alarm: boolean, sleep_quality_rating: number) => {
   const logRef = doc(db, 'users', userId, 'sleep_logs', logId);

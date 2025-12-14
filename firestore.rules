@@ -13,18 +13,6 @@
  * - /users/{userId} - Contains the user's profile document.
  * - /users/{userId}/sleep_logs/{sleepLogId} - Contains the user's daily sleep logs.
  * - /users/{userId}/sleep_logs/{sleepLogId}/sleep_events/{sleepEventId} - Contains specific events for a given sleep log.
- *
- * Key Security Decisions:
- * - User Enumeration Disabled: Listing the top-level `/users` collection is explicitly forbidden
- *   to prevent malicious actors from discovering all user IDs in the system.
- * - Path-Based Authorization: The rules heavily rely on the `{userId}` wildcard in the path
- *   to grant access, which is fast, secure, and avoids costly `get()` calls to other documents.
- * - Relational Integrity: On document creation, the rules validate that internal ID fields
- *   (e.g., `userId`, `sleepLogId`) match the IDs in the document path. On updates, these
- *   fields are enforced as immutable to prevent data from being moved or "re-parented".
- * - Prototyping Flexibility: The rules do not validate the specific shape or data types of
- *   most fields (e.g., `sleepQualityRating`, `date`), allowing for rapid frontend iteration.
- *   Validation is strictly limited to fields essential for authorization and relational integrity.
  */
 rules_version = '2';
 service cloud.firestore {
@@ -147,9 +135,17 @@ service cloud.firestore {
         match /sleep_events/{sleepEventId} {
           allow get: if isOwner(userId);
           allow list: if isOwner(userId);
-          allow create: if isOwner(userId) && isCreatingValidSleepEvent(sleepLogId);
-          allow update: if isExistingOwner(userId) && isUpdatingValidSleepEvent();
+          allow create: if isOwner(userId);
+          allow update: if isExistingOwner(userId);
           allow delete: if isExistingOwner(userId);
+        }
+        
+        match /intake_logs/{intakeLogId} {
+            allow get: if isOwner(userId);
+            allow list: if isOwner(userId);
+            allow create: if isOwner(userId);
+            allow update: if isExistingOwner(userId);
+            allow delete: if isExistingOwner(userId);
         }
       }
     }

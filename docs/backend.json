@@ -26,6 +26,15 @@
           "type": "string",
           "description": "Name of medication taken before sleep (optional)."
         },
+        "room_temperature": {
+          "type": "number",
+          "description": "The temperature of the room when going to bed."
+        },
+        "temp_unit": {
+          "type": "string",
+          "enum": ["F", "C"],
+          "description": "The unit for the room temperature."
+        },
         "inBed": {
           "type": "string",
           "description": "Timestamp indicating when the user got into bed.",
@@ -102,6 +111,21 @@
         "type",
         "time"
       ]
+    },
+    "IntakeLog": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "IntakeLog",
+        "type": "object",
+        "description": "Represents a consumption event before sleep.",
+        "properties": {
+          "id": { "type": "string" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "category": { "type": "string", "enum": ["Fluid", "Food"] },
+          "item_type": { "type": "string", "enum": ["Water", "Caffeine", "Alcohol", "Soda", "Spicy/Acidic", "Salty", "Heavy Meal", "Snack"] },
+          "description": { "type": "string" },
+          "volume_approx": { "type": "string", "enum": ["Cup", "Sip", "Meal"] }
+        },
+        "required": ["id", "timestamp", "category", "item_type"]
     },
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -188,6 +212,30 @@
             {
               "name": "sleepEventId",
               "description": "The unique identifier for the sleep event."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/sleep_logs/{sleepLogId}/intake_logs/{intakeLogId}",
+        "definition": {
+          "entityName": "IntakeLog",
+          "schema": {
+            "$ref": "#/backend/entities/IntakeLog"
+          },
+          "description": "Collection to store pre-sleep consumption events for a specific sleep log.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            },
+            {
+              "name": "sleepLogId",
+              "description": "The unique identifier for the sleep log entry."
+            },
+            {
+              "name": "intakeLogId",
+              "description": "The unique identifier for the intake log entry."
             }
           ]
         }

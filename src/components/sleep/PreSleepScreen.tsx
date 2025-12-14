@@ -1,25 +1,86 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/components/providers/auth-provider';
-import { startNewLog } from '@/lib/db';
-import { Bed, Wine, History, Loader2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { startNewLog, addIntakeEvent, getLatestSleepLog } from '@/lib/db';
+import { Bed, Wine, History, Loader2, Thermometer, Coffee, GlassWater, Zap, UtensilsCrossed, AlertTriangle } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui/card';
 import { useFirestore } from '@/firebase';
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Slider } from '../ui/slider';
+import { cn } from '@/lib/utils';
+import type { IntakeType, IntakeCategory } from '@/types/sleep-log';
 
 interface PreSleepScreenProps {
   onLogStarted: (logId: string) => void;
   onViewAllLogs: () => void;
 }
 
+const intakeIcons: { name: IntakeType, category: IntakeCategory, icon: React.ReactNode, caffeine: boolean }[] = [
+    { name: 'Caffeine', category: 'Fluid', icon: <Coffee className="h-7 w-7" />, caffeine: true },
+    { name: 'Alcohol', category: 'Fluid', icon: <Wine className="h-7 w-7" />, caffeine: false },
+    { name: 'Water', category: 'Fluid', icon: <GlassWater className="h-7 w-7" />, caffeine: false },
+    { name: 'Spicy/Acidic', category: 'Food', icon: <Zap className="h-7 w-7" />, caffeine: false }, // Using Zap for spicy
+    { name: 'Salty', category: 'Food', icon: <UtensilsCrossed className="h-7 w-7" />, caffeine: false }, // Placeholder, consider better icon
+    { name: 'Heavy Meal', category: 'Food', icon: <UtensilsCrossed className="h-7 w-7" />, caffeine: false },
+]
+
 export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenProps) {
   const { user } = useAuth();
   const firestore = useFirestore();
   const [alcoholConsumed, setAlcoholConsumed] = useState(false);
+  const [roomTemperature, setRoomTemperature] = useState(68);
+  const [lastLogId, setLastLogId] = useState<string | null>(null);
+  const [showCaffeineWarning, setShowCaffeineWarning] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (user && firestore) {
+      getLatestSleepLog(firestore, user.uid).then(log => {
+        if (log?.room_temperature) {
+          setRoomTemperature(log.room_temperature);
+        }
+      })
+    }
+  }, [user, firestore])
+
+  const handleIntakeLog = async (item: (typeof intakeIcons)[0], timeOffsetHours: number) => {
+      if (!user || !firestore) return;
+
+      const eventTime = new Date();
+      eventTime.setHours(eventTime.getHours() - timeOffsetHours);
+      
+      if (item.name === 'Alcohol') {
+        setAlcoholConsumed(true);
+      }
+      
+      if(item.caffeine && eventTime.getHours() >= 14){
+        setShowCaffeineWarning(true);
+      } else {
+        setShowCaffeineWarning(false);
+      }
+
+      // If we don't have a log id yet, create one.
+      let logIdToUpdate = lastLogId;
+      if (!logIdToUpdate) {
+        try {
+          const newLogId = await startNewLog(firestore, user.uid, alcoholConsumed, roomTemperature);
+          setLastLogId(newLogId);
+          logIdToUpdate = newLogId;
+        } catch(e) {
+          console.error(e);
+          alert("Could not create new log for intake event.");
+          return;
+        }
+      }
+      
+      if (logIdToUpdate) {
+        await addIntakeEvent(firestore, user.uid, logIdToUpdate, item.name, item.category, eventTime);
+      }
+  };
 
   const handleStartLog = async () => {
     if (!user || !firestore) {
@@ -28,8 +89,9 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
     }
     setIsLoading(true);
     try {
-      const newLogId = await startNewLog(firestore, user.uid, alcoholConsumed);
-      onLogStarted(newLogId);
+      // If a log was already created by an intake event, use that. Otherwise, create a new one.
+      const logId = lastLogId ?? await startNewLog(firestore, user.uid, alcoholConsumed, roomTemperature);
+      onLogStarted(logId);
     } catch (error) {
       console.error('Failed to start new log:', error);
       alert('Could not start a new sleep log. Please try again.');
@@ -44,21 +106,50 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
         <CardHeader>
           <CardTitle className="text-center text-3xl font-bold">Ready for Bed?</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-8 pt-6">
-          <div className="flex items-center justify-between space-x-4 rounded-md border p-4">
-            <div className="flex items-center space-x-2">
-              <Wine className="h-6 w-6" />
-              <Label htmlFor="alcohol-switch" className="text-lg">
-                Did you drink alcohol?
-              </Label>
+        <CardContent className="flex flex-col gap-4 pt-6">
+
+          {/* Intake Section */}
+          <div className="space-y-3 rounded-md border p-4">
+            <Label className="text-lg">Last Intake</Label>
+             <div className="grid grid-cols-3 gap-2">
+                {intakeIcons.map((item) => (
+                    <Button key={item.name} variant="outline" className="flex-col h-20" onClick={() => handleIntakeLog(item, 0)}>
+                        {item.icon}
+                        <span>{item.name}</span>
+                    </Button>
+                ))}
             </div>
-            <Switch
-              id="alcohol-switch"
-              checked={alcoholConsumed}
-              onCheckedChange={setAlcoholConsumed}
-              aria-label="Toggle alcohol consumption"
-            />
+             {showCaffeineWarning && (
+                <div className='flex items-center text-sm text-amber-500'>
+                    <AlertTriangle className="h-4 w-4 mr-2" />
+                    <p>Caffeine after 2 PM may impact sleep.</p>
+                </div>
+            )}
+            <ToggleGroup type="single" defaultValue='0' className='w-full'>
+                <ToggleGroupItem value="0" aria-label="Now" className='flex-1'>Now</ToggleGroupItem>
+                <ToggleGroupItem value="1" aria-label="-1 Hour" className='flex-1'>-1hr</ToggleGroupItem>
+                <ToggleGroupItem value="2" aria-label="-2 Hours" className='flex-1'>-2hr</ToggleGroupItem>
+            </ToggleGroup>
           </div>
+
+           {/* Environment Section */}
+           <div className="space-y-4 rounded-md border p-4">
+             <div className='flex justify-between items-center'>
+                <Label htmlFor="temp-slider" className="flex items-center text-lg">
+                    <Thermometer className='mr-2 h-6 w-6' />
+                    Room Temp
+                </Label>
+                <span className='font-bold text-xl'>{roomTemperature}°F</span>
+             </div>
+             <Slider 
+                id="temp-slider"
+                min={60} 
+                max={80} 
+                step={1}
+                value={[roomTemperature]} 
+                onValueChange={(val) => setRoomTemperature(val[0])}
+            />
+           </div>
 
           <Button
             variant="outline"
