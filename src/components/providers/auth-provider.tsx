@@ -1,8 +1,8 @@
 'use client';
 
 import { useUser } from '@/firebase';
-import { onAuthStateChanged, signInAnonymously, User } from 'firebase/auth';
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { signInAnonymously, User } from 'firebase/auth';
+import { createContext, useContext, useEffect, ReactNode } from 'react';
 import { NoctisSplashScreen } from '@/components/sleep/NoctisSplashScreen';
 import { useAuth as useFirebaseAuth } from '@/firebase';
 
@@ -14,39 +14,36 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({ user: null, loading: true });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const { user: firebaseUser, isUserLoading: firebaseLoading } = useUser();
+  const { user, isUserLoading: loading, userError } = useUser();
   const auth = useFirebaseAuth();
-  const [user, setUser] = useState<User | null>(firebaseUser);
-  const [loading, setLoading] = useState(firebaseLoading);
 
   useEffect(() => {
-    if (!firebaseLoading) {
-      if (firebaseUser) {
-        setUser(firebaseUser);
-        setLoading(false);
-      } else {
-        signInAnonymously(auth).catch((error) => {
-          console.error('Anonymous sign-in failed:', error);
-          setLoading(false);
-        });
-      }
+    // If there's no user and we're done loading, attempt anonymous sign-in.
+    if (!loading && !user && !userError) {
+      signInAnonymously(auth).catch((error) => {
+        // This error will be caught by the global error handler if it's a permission issue,
+        // but we log it here for other potential sign-in problems.
+        console.error('Anonymous sign-in failed during bootstrap:', error);
+      });
     }
-  }, [firebaseUser, firebaseLoading, auth]);
-
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [auth]);
+  }, [loading, user, userError, auth]);
 
   if (loading) {
     return <NoctisSplashScreen />;
   }
 
-  return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
+  // If there's an error during the initial auth check, we can show an error UI.
+  // For now, we'll just show the splash screen indefinitely to prevent a crash.
+  if (userError) {
+     console.error("Firebase auth error:", userError);
+     return <NoctisSplashScreen />;
+  }
+
+  return (
+    <AuthContext.Provider value={{ user, loading }}>
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
 export const useAuth = () => {
