@@ -2,7 +2,7 @@
 import { 
   updateDocumentNonBlocking,
 } from '@/firebase/non-blocking-updates';
-import type { SleepLog, SleepEvent, SleepEventType, IntakeEvent, IntakeType, IntakeCategory } from '@/types/sleep-log';
+import type { SleepLog, SleepEvent, SleepEventType, IntakeEvent, IntakeType, IntakeCategory, ManualLogData } from '@/types/sleep-log';
 import {
   doc,
   collection,
@@ -19,6 +19,7 @@ import {
   setDoc,
   limit,
   deleteDoc,
+  where,
 } from 'firebase/firestore';
 
 
@@ -144,4 +145,49 @@ export const deleteSleepLog = async (db: Firestore, userId: string, logId: strin
   // Note: This does not delete subcollections like `intake_logs` or `sleep_events`.
   // For this app's current scale, this is acceptable. For a production app,
   // a Cloud Function would be needed to recursively delete subcollections.
+};
+
+export const upsertSleepLog = async (db: Firestore, userId: string, data: ManualLogData): Promise<void> => {
+    const logsCollection = collection(db, 'users', userId, 'sleep_logs');
+    const dateString = data.date.toISOString().split('T')[0]; // YYYY-MM-DD
+    
+    // Check if a log for this date already exists
+    const q = query(logsCollection, where('date', '>=', `${dateString}T00:00:00.000Z`), where('date', '<=', `${dateString}T23:59:59.999Z`), limit(1));
+    const querySnapshot = await getDocs(q);
+
+    const urinationEvents = Array.from({ length: data.voids }, () => ({
+        type: 'urination',
+        time: Timestamp.fromDate(data.wakeTime), // Placeholder time
+        isManual: true,
+    }));
+
+    const logData = {
+        userId,
+        date: data.date.toISOString(),
+        alcohol_consumed: data.alcohol_consumed,
+        timestamps: {
+            in_bed: Timestamp.fromDate(data.bedTime),
+            wake_up_morning: Timestamp.fromDate(data.wakeTime),
+            // For manual entry, we can assume these are the same
+            lights_out: Timestamp.fromDate(data.bedTime),
+            out_of_bed: Timestamp.fromDate(data.wakeTime),
+        },
+        sleep_metrics: {
+            used_alarm: false, // Default value
+            sleep_quality_rating: 3, // Default value
+        },
+        notes: data.notes,
+        events: urinationEvents,
+        intake_events: [],
+    };
+    
+    if (!querySnapshot.empty) {
+        // Update existing log
+        const logDoc = querySnapshot.docs[0];
+        const logRef = doc(db, 'users', userId, 'sleep_logs', logDoc.id);
+        await updateDoc(logRef, logData);
+    } else {
+        // Create new log
+        await addDoc(logsCollection, logData);
+    }
 };

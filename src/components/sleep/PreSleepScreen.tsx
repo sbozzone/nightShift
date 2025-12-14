@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/components/providers/auth-provider';
 import { startNewLog, addIntakeEvent, getLatestSleepLog } from '@/lib/db';
-import { Bed, Wine, History, Loader2, Thermometer, Coffee, GlassWater, Zap, UtensilsCrossed, AlertTriangle } from 'lucide-react';
+import { Bed, Wine, History, Loader2, Thermometer, Coffee, GlassWater, Zap, UtensilsCrossed, AlertTriangle, CalendarDays } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui/card';
 import { useFirestore } from '@/firebase';
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -17,6 +17,7 @@ import type { IntakeType, IntakeCategory } from '@/types/sleep-log';
 interface PreSleepScreenProps {
   onLogStarted: (logId: string) => void;
   onViewAllLogs: () => void;
+  onViewHistory: () => void;
 }
 
 const intakeIcons: { name: IntakeType, category: IntakeCategory, icon: React.ReactNode, caffeine: boolean }[] = [
@@ -28,7 +29,7 @@ const intakeIcons: { name: IntakeType, category: IntakeCategory, icon: React.Rea
     { name: 'Heavy Meal', category: 'Food', icon: <UtensilsCrossed className="h-7 w-7" />, caffeine: false },
 ]
 
-export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenProps) {
+export function PreSleepScreen({ onLogStarted, onViewAllLogs, onViewHistory }: PreSleepScreenProps) {
   const { user } = useAuth();
   const firestore = useFirestore();
   const [alcoholConsumed, setAlcoholConsumed] = useState(false);
@@ -181,14 +182,25 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
             )}
           </Button>
 
-          <Button
-            variant="outline"
-            onClick={onViewAllLogs}
-            className="h-16 w-full text-xl"
-          >
-            <History className="mr-3 h-7 w-7" />
-            View Past Logs
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="outline"
+              onClick={onViewHistory}
+              className="h-16 w-full text-xl"
+            >
+              <CalendarDays className="mr-3 h-7 w-7" />
+              Edit History
+            </Button>
+
+            <Button
+              variant="outline"
+              onClick={onViewAllLogs}
+              className="h-16 w-full text-xl"
+            >
+              <History className="mr-3 h-7 w-7" />
+              Export Data
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

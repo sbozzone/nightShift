@@ -9,6 +9,7 @@ export type SleepEvent = {
   type: SleepEventType;
   time: Timestamp;
   volumeEstimation?: 'Low' | 'Medium' | 'High';
+  isManual?: boolean;
 };
 
 export type IntakeCategory = "Fluid" | "Food";
@@ -44,4 +45,14 @@ export type SleepLog = {
     used_alarm?: boolean;
     sleep_quality_rating?: number;
   };
+  notes?: string;
+};
+
+export type ManualLogData = {
+    date: Date;
+    alcohol_consumed: boolean;
+    bedTime: Date;
+    wakeTime: Date;
+    voids: number;
+    notes: string;
 };

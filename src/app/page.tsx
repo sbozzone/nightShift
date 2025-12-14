@@ -9,10 +9,11 @@ import { MorningScreen } from '@/components/sleep/MorningScreen';
 import { SleepSummary } from '@/components/sleep/SleepSummary';
 import { AllLogs } from '@/components/sleep/AllLogs';
 import { ClinicalInsightsDashboard } from '@/components/dashboard/ClinicalInsightsDashboard';
+import { LogHistory } from '@/components/history/LogHistory';
 import { useAuth } from '@/components/providers/auth-provider';
 import { SplashScreen } from '@/components/SplashScreen';
 
-export type SleepState = 'PRE_SLEEP' | 'IN_BED' | 'SLEEPING' | 'AWAKE_MORNING' | 'POST_SLEEP_SUMMARY' | 'ALL_LOGS' | 'CLINICAL_INSIGHTS';
+export type SleepState = 'PRE_SLEEP' | 'IN_BED' | 'SLEEPING' | 'AWAKE_MORNING' | 'POST_SLEEP_SUMMARY' | 'ALL_LOGS' | 'CLINICAL_INSIGHTS' | 'HISTORY';
 
 export default function Home() {
   const [sleepState, setSleepState] = useState<SleepState>('PRE_SLEEP');
@@ -81,6 +82,10 @@ export default function Home() {
     setSleepState('ALL_LOGS');
   }
 
+  const handleViewHistory = () => {
+    setSleepState('HISTORY');
+  }
+
   const handleBackToStart = () => {
     setSleepState('PRE_SLEEP');
   }
@@ -93,10 +98,14 @@ export default function Home() {
     setSleepState('ALL_LOGS');
   }
 
+  const handleBackToHistory = () => {
+    setSleepState('HISTORY');
+  }
+
   const renderContent = () => {
     switch (sleepState) {
       case 'PRE_SLEEP':
-        return <PreSleepScreen onLogStarted={handleNewLog} onViewAllLogs={handleViewAllLogs} />;
+        return <PreSleepScreen onLogStarted={handleNewLog} onViewAllLogs={handleViewAllLogs} onViewHistory={handleViewHistory} />;
       case 'IN_BED':
         return logId ? <InBedScreen logId={logId} onLightsOut={handleLightsOut} /> : null;
       case 'SLEEPING':
@@ -109,8 +118,10 @@ export default function Home() {
         return <AllLogs onBack={handleBackToStart} onShowInsights={handleViewInsights} />;
       case 'CLINICAL_INSIGHTS':
         return <ClinicalInsightsDashboard onBack={handleBackToLogs} />;
+      case 'HISTORY':
+        return <LogHistory onBack={handleBackToStart} />;
       default:
-        return <PreSleepScreen onLogStarted={handleNewLog} onViewAllLogs={handleViewAllLogs} />;
+        return <PreSleepScreen onLogStarted={handleNewLog} onViewAllLogs={handleViewAllLogs} onViewHistory={handleViewHistory} />;
     }
   };
 
