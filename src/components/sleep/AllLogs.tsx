@@ -1,0 +1,127 @@
+'use client';
+
+import { useEffect, useState, useMemo } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { useAuth } from '@/components/providers/auth-provider';
+import { getAllSleepLogs } from '@/lib/db';
+import type { SleepLog, SleepEvent } from '@/types/sleep-log';
+import { format } from 'date-fns';
+import { Loader2, ArrowLeft, Clipboard, Check } from 'lucide-react';
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion"
+import { useToast } from '@/hooks/use-toast';
+
+interface AllLogsProps {
+  onBack: () => void;
+}
+
+const formatTime = (timestamp: any) => {
+  if (!timestamp) return 'N/A';
+  return format(timestamp.toDate(), 'hh:mm a');
+};
+
+const formatLogForExport = (log: SleepLog): string => {
+  const { date, timestamps, events, sleep_metrics, alcohol_consumed } = log;
+  let output = `Sleep Log for: ${format(new Date(date), 'eeee, MMMM do, yyyy')}\n`;
+  output += `========================================\n`;
+  output += `  - Alcohol Consumed: ${alcohol_consumed ? 'Yes' : 'No'}\n`;
+  output += `  - Used Alarm: ${sleep_metrics.used_alarm ? 'Yes' : 'No'}\n`;
+  output += `  - Sleep Quality: ${sleep_metrics.sleep_quality_rating}/5\n\n`;
+
+  const allEvents = [
+    { time: timestamps.in_bed, label: 'In Bed' },
+    { time: timestamps.lights_out, label: 'Lights Out' },
+    ...events.map(e => ({ time: e.time, label: e.type.replace('_', ' ') })),
+    { time: timestamps.wake_up_morning, label: 'Woke Up' },
+    { time: timestamps.out_of_bed, label: 'Out of Bed' },
+  ]
+  .filter(e => e.time)
+  .sort((a, b) => a.time.seconds - b.time.seconds);
+  
+  output += `Timeline:\n`;
+  allEvents.forEach(event => {
+    output += `  - ${formatTime(event.time)}: ${event.label}\n`;
+  });
+
+  return output + '\n';
+}
+
+export function AllLogs({ onBack }: AllLogsProps) {
+  const { user } = useAuth();
+  const [logs, setLogs] = useState<SleepLog[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isCopied, setIsCopied] = useState(false);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    if (user) {
+      getAllSleepLogs(user.uid)
+        .then(setLogs)
+        .finally(() => setIsLoading(false));
+    }
+  }, [user]);
+
+  const exportText = useMemo(() => {
+    return logs.map(formatLogForExport).join('');
+  }, [logs]);
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(exportText).then(() => {
+      setIsCopied(true);
+      toast({ title: "Copied to clipboard!"});
+      setTimeout(() => setIsCopied(false), 2000);
+    }, () => {
+       toast({ variant: "destructive", title: "Failed to copy"});
+    });
+  }
+
+  return (
+    <div className="flex h-full w-full max-w-2xl flex-col p-4">
+      <Card className="w-full flex-1 flex flex-col border-primary/50">
+        <CardHeader className="relative text-center">
+          <Button variant="ghost" size="icon" className="absolute left-4 top-1/2 -translate-y-1/2" onClick={onBack}>
+            <ArrowLeft className="h-6 w-6" />
+          </Button>
+          <CardTitle className="text-3xl font-bold">All Sleep Logs</CardTitle>
+          <CardDescription>Review your sleep history.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex-1 flex flex-col gap-4 overflow-hidden">
+          {isLoading ? (
+            <div className="flex-1 flex items-center justify-center">
+              <Loader2 className="h-10 w-10 animate-spin" />
+            </div>
+          ) : logs.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center">
+              <p className="text-lg text-muted-foreground">No sleep logs found.</p>
+            </div>
+          ) : (
+            <ScrollArea className="flex-1 pr-4">
+              <Accordion type="single" collapsible className="w-full">
+                {logs.map(log => (
+                  <AccordionItem value={log.id} key={log.id}>
+                    <AccordionTrigger className="text-lg">
+                      {format(new Date(log.date), 'eeee, MMMM do')}
+                    </AccordionTrigger>
+                    <AccordionContent className="text-base text-muted-foreground">
+                      <pre className="whitespace-pre-wrap font-sans">{formatLogForExport(log)}</pre>
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </ScrollArea>
+          )}
+          <Button onClick={copyToClipboard} disabled={logs.length === 0}>
+            {isCopied ? <Check className="mr-2 h-5 w-5" /> : <Clipboard className="mr-2 h-5 w-5" />}
+            {isCopied ? 'Copied!' : 'Copy All Logs for Doctor'}
+          </Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
