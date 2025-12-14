@@ -1,9 +1,7 @@
 'use client';
 import { 
-  addDocumentNonBlocking, 
   updateDocumentNonBlocking,
 } from '@/firebase/non-blocking-updates';
-import { useFirestore } from '@/firebase';
 import type { SleepLog, SleepEvent, SleepEventType } from '@/types/sleep-log';
 import {
   doc,
@@ -13,11 +11,12 @@ import {
   getDoc,
   getDocs,
   query,
-  where,
   orderBy,
   Timestamp,
   Firestore,
-  addDoc
+  addDoc,
+  updateDoc,
+  setDoc,
 } from 'firebase/firestore';
 
 // This function needs the db instance. Let's make the components pass it in.
@@ -44,13 +43,26 @@ export const updateLogTimestamp = async (db: Firestore, userId: string, logId: s
 
 export const addSleepEvent = async (db: Firestore, userId: string, logId: string, type: SleepEventType) => {
   const logRef = doc(db, 'users', userId, 'sleep_logs', logId);
-  const newEvent: Omit<SleepEvent, 'id' | 'sleepLogId'> = {
-    type,
-    time: serverTimestamp() as Timestamp,
-  };
-  updateDocumentNonBlocking(logRef, {
-    events: arrayUnion(newEvent),
-  });
+
+  // Firestore does not allow serverTimestamp in arrayUnion.
+  // We need to read the doc, update the array, and write it back.
+  // This is not ideal for concurrency but is the standard workaround.
+  const docSnap = await getDoc(logRef);
+
+  if (docSnap.exists()) {
+    const logData = docSnap.data() as SleepLog;
+    const newEvent: Omit<SleepEvent, 'id' | 'sleepLogId'> = {
+      type,
+      time: Timestamp.now(), // Use a client-side timestamp
+    };
+    const updatedEvents = [...(logData.events || []), newEvent];
+    
+    // Using updateDoc instead of our non-blocking wrapper here because
+    // this operation is part of a user interaction that gives feedback.
+    await updateDoc(logRef, { events: updatedEvents });
+  } else {
+    throw new Error("Sleep log not found!");
+  }
 };
 
 export const finishLog = async (db: Firestore, userId: string, logId: string, used_alarm: boolean, sleep_quality_rating: number) => {
