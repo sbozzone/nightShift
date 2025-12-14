@@ -1,15 +1,16 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useAuth } from '@/components/providers/auth-provider';
 import { useFirestore } from '@/firebase';
 import { getAllSleepLogs } from '@/lib/db';
 import type { SleepLog } from '@/types/sleep-log';
-import { format, isSameDay, startOfToday, subDays, toDate } from 'date-fns';
-import { ArrowLeft, Circle, Plus, Loader2 } from 'lucide-react';
+import { format, isSameDay, startOfToday, subDays } from 'date-fns';
+import { ArrowLeft, Circle, Plus, Loader2, Star, Droplet } from 'lucide-react';
 import { LogEditor } from './LogEditor';
+import { cn } from '@/lib/utils';
 
 interface LogHistoryProps {
   onBack: () => void;
@@ -94,16 +95,30 @@ export function LogHistory({ onBack }: LogHistoryProps) {
         ) : (
           <div className="space-y-2">
             {past30Days.map(date => {
-              const logExists = logs.some(log => {
+              const logForDay = logs.find(log => {
                 const logDate = toDateSafe(log.date);
                 return logDate && isSameDay(logDate, date);
               });
+              
+              const voidCount = logForDay?.events.filter(e => e.type === 'urination').length ?? 0;
+              const rating = logForDay?.sleep_metrics?.sleep_quality_rating ?? 0;
+              const isHighFrequency = voidCount > 2;
+
               return (
                 <Card key={date.toISOString()} className="cursor-pointer hover:bg-gray-100" onClick={() => handleDateClick(date)}>
                   <CardContent className="p-4 flex items-center justify-between">
                     <p className="font-semibold">{format(date, 'eeee, MMMM do')}</p>
-                    {logExists ? (
-                      <Circle className="h-4 w-4 fill-green-500 text-green-500" />
+                    {logForDay ? (
+                       <div className="flex items-center gap-4 text-sm font-normal text-gray-600">
+                          <div className='flex items-center gap-1.5'>
+                              <Star className="h-4 w-4 text-yellow-500" /> 
+                              <span className='font-medium'>{rating}/5</span>
+                          </div>
+                          <div className={cn('flex items-center gap-1.5', isHighFrequency && "text-red-600 font-bold")}>
+                              <Droplet className="h-4 w-4" /> 
+                              <span>{voidCount} Voids</span>
+                          </div>
+                      </div>
                     ) : (
                       <Circle className="h-4 w-4 text-gray-300" />
                     )}
