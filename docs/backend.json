@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "SleepLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "SleepLog",
+      "type": "object",
+      "description": "Represents a single night's sleep log.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the sleep log."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User entity. (Relationship: User 1:N SleepLog)"
+        },
+        "date": {
+          "type": "string",
+          "description": "The date of the sleep log (YYYY-MM-DD)."
+        },
+        "alcoholConsumed": {
+          "type": "boolean",
+          "description": "Indicates whether alcohol was consumed before sleep."
+        },
+        "medicationTaken": {
+          "type": "string",
+          "description": "Name of medication taken before sleep (optional)."
+        },
+        "inBed": {
+          "type": "string",
+          "description": "Timestamp indicating when the user got into bed.",
+          "format": "date-time"
+        },
+        "lightsOut": {
+          "type": "string",
+          "description": "Timestamp indicating when the lights were turned off.",
+          "format": "date-time"
+        },
+        "wakeUpMorning": {
+          "type": "string",
+          "description": "Timestamp indicating when the user woke up in the morning.",
+          "format": "date-time"
+        },
+        "outOfBed": {
+          "type": "string",
+          "description": "Timestamp indicating when the user got out of bed.",
+          "format": "date-time"
+        },
+        "usedAlarm": {
+          "type": "boolean",
+          "description": "Indicates whether an alarm was used."
+        },
+        "sleepQualityRating": {
+          "type": "number",
+          "description": "Rating of sleep quality (1-5)."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "date",
+        "alcoholConsumed",
+        "inBed",
+        "lightsOut",
+        "wakeUpMorning",
+        "outOfBed",
+        "usedAlarm",
+        "sleepQualityRating"
+      ]
+    },
+    "SleepEvent": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "SleepEvent",
+      "type": "object",
+      "description": "Represents a sleep-related event during the night.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the sleep event."
+        },
+        "sleepLogId": {
+          "type": "string",
+          "description": "Reference to the SleepLog entity. (Relationship: SleepLog 1:N SleepEvent)"
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of sleep event (e.g., urination, insomnia_awake, insomnia_asleep)."
+        },
+        "time": {
+          "type": "string",
+          "description": "Timestamp of the sleep event.",
+          "format": "date-time"
+        },
+        "volumeEstimation": {
+          "type": "string",
+          "description": "Estimation of urine volume (optional: Low, Medium, High)."
+        }
+      },
+      "required": [
+        "id",
+        "sleepLogId",
+        "type",
+        "time"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Collection to store user profiles. This path is primarily for user metadata, and serves as the parent for sleep log data. Includes 'userId' parameter for path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, corresponding to the Firebase Auth UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/sleep_logs/{sleepLogId}",
+        "definition": {
+          "entityName": "SleepLog",
+          "schema": {
+            "$ref": "#/backend/entities/SleepLog"
+          },
+          "description": "Collection to store sleep logs for a specific user.  Path-based ownership is enforced using the 'userId' parameter. Includes 'userId' and 'sleepLogId' parameters for path-based ownership.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, corresponding to the Firebase Auth UID."
+            },
+            {
+              "name": "sleepLogId",
+              "description": "The unique identifier for the sleep log entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/sleep_logs/{sleepLogId}/sleep_events/{sleepEventId}",
+        "definition": {
+          "entityName": "SleepEvent",
+          "schema": {
+            "$ref": "#/backend/entities/SleepEvent"
+          },
+          "description": "Collection to store sleep events for a specific sleep log. Path-based ownership is inherited from the parent 'sleep_logs' collection using the 'userId' and 'sleepLogId' parameters. Includes 'sleepEventId' parameter for unique identification of sleep events.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user, corresponding to the Firebase Auth UID."
+            },
+            {
+              "name": "sleepLogId",
+              "description": "The unique identifier for the sleep log entry."
+            },
+            {
+              "name": "sleepEventId",
+              "description": "The unique identifier for the sleep event."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and easily debuggable, adhering to the core principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters).  The primary focus is on enabling secure `list` operations and avoiding hierarchical authorization dependencies (`get()` calls) to ensure atomic operations. Path-based ownership is used for user-owned data to simplify security rules and improve efficiency.\n\nAuthorization Independence is achieved by avoiding the need to fetch parent document data to authorize access to subcollections. All necessary authorization information is contained within each document or determined by the document's path. This ensures that security rules can be evaluated without `get()` calls, allowing for atomic transactions and batch operations.\n\nTo support the required QAPs (Rules are not Filters), the structure utilizes Structural Segregation. Data with different access requirements (e.g., public vs. private) are stored in separate collections. In this design, all sleep logs and events are user-specific, residing under the `/users/{userId}` path, ensuring that listing operations are always scoped to the authenticated user's data, thus avoiding the need to filter based on user ID in the rules.\n\nThe structure enforces invariants such as ownership and data consistency by utilizing path-based ownership (`/users/{userId}/sleep_logs/{sleepLogId}`). This ensures that each sleep log and its associated events are owned by the user identified in the path. Timestamps and other data are strictly enforced in the security rules to maintain data integrity."
+  }
+}

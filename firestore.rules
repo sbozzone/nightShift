@@ -1,0 +1,157 @@
+/**
+ * This ruleset enforces a strict user-ownership model for a sleep tracking application.
+ *
+ * Core Philosophy:
+ * Users have complete control over their own data and no visibility into the data of other users.
+ * All operations require a user to be authenticated.
+ *
+ * Data Structure:
+ * All user-specific data, including sleep logs and sleep events, is nested under a
+ * top-level `/users/{userId}` collection. This hierarchical structure ensures that
+ * data access is naturally partitioned by user, which simplifies security rules and
+ * makes client-side queries more efficient and secure.
+ * - /users/{userId} - Contains the user's profile document.
+ * - /users/{userId}/sleep_logs/{sleepLogId} - Contains the user's daily sleep logs.
+ * - /users/{userId}/sleep_logs/{sleepLogId}/sleep_events/{sleepEventId} - Contains specific events for a given sleep log.
+ *
+ * Key Security Decisions:
+ * - User Enumeration Disabled: Listing the top-level `/users` collection is explicitly forbidden
+ *   to prevent malicious actors from discovering all user IDs in the system.
+ * - Path-Based Authorization: The rules heavily rely on the `{userId}` wildcard in the path
+ *   to grant access, which is fast, secure, and avoids costly `get()` calls to other documents.
+ * - Relational Integrity: On document creation, the rules validate that internal ID fields
+ *   (e.g., `userId`, `sleepLogId`) match the IDs in the document path. On updates, these
+ *   fields are enforced as immutable to prevent data from being moved or "re-parented".
+ * - Prototyping Flexibility: The rules do not validate the specific shape or data types of
+ *   most fields (e.g., `sleepQualityRating`, `date`), allowing for rapid frontend iteration.
+ *   Validation is strictly limited to fields essential for authorization and relational integrity.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ------------------------------------------------------------------------
+    // Helper Functions
+    // ------------------------------------------------------------------------
+
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the requesting user is the owner of the document based on the userId in the path.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks if a document exists and the requesting user is its owner.
+     * CRITICAL: Use this for all update and delete operations to prevent modifying non-existent data.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    // --- Data Integrity Validation ---
+
+    /**
+     * On CREATE: Validates that the user's own UID is correctly set as the `id` field in their profile.
+     */
+    function isCreatingValidUserDocument(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * On UPDATE: Ensures the user's `id` field cannot be changed after creation.
+     */
+    function isUpdatingValidUserDocument() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * On CREATE: Validates that a new sleep log is correctly linked to the user in the path.
+     */
+    function isCreatingValidSleepLog(userId) {
+      return request.resource.data.userId == userId;
+    }
+
+    /**
+     * On UPDATE: Ensures the `userId` linking a sleep log to its owner is immutable.
+     */
+    function isUpdatingValidSleepLog() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    /**
+     * On CREATE: Validates that a new sleep event is correctly linked to its parent sleep log.
+     */
+    function isCreatingValidSleepEvent(sleepLogId) {
+      return request.resource.data.sleepLogId == sleepLogId;
+    }
+
+    /**
+     * On UPDATE: Ensures the `sleepLogId` linking an event to its parent log is immutable.
+     */
+    function isUpdatingValidSleepEvent() {
+      return request.resource.data.sleepLogId == resource.data.sleepLogId;
+    }
+
+
+    // ------------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------------
+
+    /**
+     * @description Controls access to a user's own profile document.
+     * @path        /users/{userId}
+     * @allow       (create) A new user can create their own profile document.
+     * @allow       (get, update, delete) An authenticated user can read, update, or delete their own profile.
+     * @deny        (list) Listing all users is forbidden to prevent user enumeration.
+     * @deny        (get) A user cannot read another user's profile.
+     * @principle   Restricts access to a user's own data tree and allows self-creation of a root user document.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isCreatingValidUserDocument(userId);
+      allow update: if isExistingOwner(userId) && isUpdatingValidUserDocument();
+      allow delete: if isExistingOwner(userId);
+
+      /**
+       * @description Controls access to a user's collection of sleep logs.
+       * @path        /users/{userId}/sleep_logs/{sleepLogId}
+       * @allow       (create) A user can create a new sleep log under their own profile.
+       * @allow       (get, list, update, delete) A user can read, list, update, or delete their own sleep logs.
+       * @deny        (get, list, create) A user cannot access or create sleep logs for another user.
+       * @principle   Enforces document ownership. All data in this subcollection belongs to the user defined in the path.
+       */
+      match /sleep_logs/{sleepLogId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isCreatingValidSleepLog(userId);
+        allow update: if isExistingOwner(userId) && isUpdatingValidSleepLog();
+        allow delete: if isExistingOwner(userId);
+
+        /**
+         * @description Controls access to the sleep events within a specific sleep log.
+         * @path        /users/{userId}/sleep_logs/{sleepLogId}/sleep_events/{sleepEventId}
+         * @allow       (create) A user can add a sleep event to one of their own sleep logs.
+         * @allow       (get, list, update, delete) A user can read, list, update, or delete events from their own sleep logs.
+         * @deny        (get) A user cannot read sleep events belonging to another user.
+         * @principle   Inherits ownership from the parent document path, ensuring only the data owner has access.
+         */
+        match /sleep_events/{sleepEventId} {
+          allow get: if isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isOwner(userId) && isCreatingValidSleepEvent(sleepLogId);
+          allow update: if isExistingOwner(userId) && isUpdatingValidSleepEvent();
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+    }
+  }
+}
