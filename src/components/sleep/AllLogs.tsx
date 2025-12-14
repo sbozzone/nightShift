@@ -8,7 +8,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { getAllSleepLogs, deleteSleepLog } from '@/lib/db';
 import type { SleepLog } from '@/types/sleep-log';
 import { format } from 'date-fns';
-import { Loader2, ArrowLeft, Clipboard, Check, LineChart, Trash2 } from 'lucide-react';
+import { Loader2, ArrowLeft, Clipboard, Check, LineChart, Trash2, Star } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/alert-dialog"
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
+import { cn } from '@/lib/utils';
 
 interface AllLogsProps {
   onBack: () => void;
@@ -69,6 +70,15 @@ const formatLogForExport = (log: SleepLog): string => {
 
   return output + '\n';
 }
+
+const RatingDisplay = ({ rating }: { rating: number }) => (
+    <div className="flex items-center">
+        {[...Array(5)].map((_, i) => (
+            <Star key={i} className={cn("h-4 w-4", i < rating ? 'fill-primary text-primary' : 'text-primary/30')} />
+        ))}
+    </div>
+);
+
 
 export function AllLogs({ onBack, onShowInsights }: AllLogsProps) {
   const { user } = useAuth();
@@ -158,21 +168,32 @@ export function AllLogs({ onBack, onShowInsights }: AllLogsProps) {
             ) : (
               <ScrollArea className="flex-1 pr-4">
                 <Accordion type="single" collapsible className="w-full">
-                  {logs.map(log => (
-                    <AccordionItem value={log.id} key={log.id}>
-                        <div className="flex items-center">
-                            <AccordionTrigger className="text-lg flex-1">
-                                {format(new Date(log.date), 'eeee, MMMM do')}
-                            </AccordionTrigger>
-                            <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/80" onClick={() => setLogToDelete(log.id)}>
-                                <Trash2 className="h-5 w-5" />
-                            </Button>
-                        </div>
-                      <AccordionContent className="text-base text-muted-foreground">
-                        <pre className="whitespace-pre-wrap font-sans">{formatLogForExport(log)}</pre>
-                      </AccordionContent>
-                    </AccordionItem>
-                  ))}
+                  {logs.map(log => {
+                    const voidCount = log.events?.filter(e => e.type === 'urination').length ?? 0;
+                    const rating = log.sleep_metrics?.sleep_quality_rating ?? 0;
+                    return (
+                        <AccordionItem value={log.id} key={log.id}>
+                            <div className="flex items-center">
+                                <AccordionTrigger className="text-lg flex-1 text-left">
+                                    <div>
+                                        <div className="font-semibold">{format(new Date(log.date), 'eeee, MMMM do')}</div>
+                                        <div className={cn("flex items-center gap-3 text-sm font-normal text-muted-foreground", voidCount > 2 && "text-destructive")}>
+                                            <RatingDisplay rating={rating} />
+                                            <span>|</span>
+                                            <span>{voidCount} Voids</span>
+                                        </div>
+                                    </div>
+                                </AccordionTrigger>
+                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive/80 ml-2" onClick={() => setLogToDelete(log.id)}>
+                                    <Trash2 className="h-5 w-5" />
+                                </Button>
+                            </div>
+                          <AccordionContent className="text-base text-muted-foreground">
+                            <pre className="whitespace-pre-wrap font-sans">{formatLogForExport(log)}</pre>
+                          </AccordionContent>
+                        </AccordionItem>
+                    )
+                  })}
                 </Accordion>
               </ScrollArea>
             )}
