@@ -37,6 +37,7 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
   const [showCaffeineWarning, setShowCaffeineWarning] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [timeOffset, setTimeOffset] = useState(0);
+  const [lastIntake, setLastIntake] = useState<IntakeType | null>(null);
 
   useEffect(() => {
     if (user && firestore) {
@@ -50,6 +51,8 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
 
   const handleIntakeLog = async (item: (typeof intakeIcons)[0]) => {
       if (!user || !firestore) return;
+      
+      setLastIntake(item.name);
 
       const eventTime = new Date();
       eventTime.setHours(eventTime.getHours() - timeOffset);
@@ -114,7 +117,12 @@ export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenPr
             <Label className="text-lg">Last Intake</Label>
              <div className="grid grid-cols-3 gap-2">
                 {intakeIcons.map((item) => (
-                    <Button key={item.name} variant="outline" className="flex-col h-20" onClick={() => handleIntakeLog(item)}>
+                    <Button 
+                        key={item.name} 
+                        variant={lastIntake === item.name ? 'default' : 'outline'} 
+                        className="flex-col h-20" 
+                        onClick={() => handleIntakeLog(item)}
+                    >
                         {item.icon}
                         <span>{item.name}</span>
                     </Button>
