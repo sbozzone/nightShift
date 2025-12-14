@@ -3,8 +3,11 @@ import type { Timestamp } from 'firebase/firestore';
 export type SleepEventType = 'urination' | 'insomnia_awake';
 
 export type SleepEvent = {
+  id: string;
+  sleepLogId: string;
   type: SleepEventType;
   time: Timestamp;
+  volumeEstimation?: 'Low' | 'Medium' | 'High';
 };
 
 export type SleepLog = {
@@ -19,7 +22,7 @@ export type SleepLog = {
     wake_up_morning?: Timestamp;
     out_of_bed?: Timestamp;
   };
-  events: SleepEvent[];
+  events: Omit<SleepEvent, 'id' | 'sleepLogId'>[];
   sleep_metrics: {
     used_alarm?: boolean;
     sleep_quality_rating?: number;

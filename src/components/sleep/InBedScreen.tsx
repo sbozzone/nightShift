@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { updateLogTimestamp } from '@/lib/db';
 import { LightbulbOff, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
+import { useFirestore } from '@/firebase';
+import { useAuth } from '@/components/providers/auth-provider';
 
 interface InBedScreenProps {
   logId: string;
@@ -13,11 +15,17 @@ interface InBedScreenProps {
 
 export function InBedScreen({ logId, onLightsOut }: InBedScreenProps) {
   const [isLoading, setIsLoading] = useState(false);
+  const firestore = useFirestore();
+  const { user } = useAuth();
 
   const handleLightsOut = async () => {
+    if (!user) {
+      alert('User not authenticated.');
+      return;
+    }
     setIsLoading(true);
     try {
-      await updateLogTimestamp(logId, 'lights_out');
+      await updateLogTimestamp(firestore, user.uid, logId, 'lights_out');
       onLightsOut();
     } catch (error) {
       console.error('Failed to update log:', error);

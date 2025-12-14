@@ -16,6 +16,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { useToast } from '@/hooks/use-toast';
+import { useFirestore } from '@/firebase';
 
 interface AllLogsProps {
   onBack: () => void;
@@ -23,7 +24,9 @@ interface AllLogsProps {
 
 const formatTime = (timestamp: any) => {
   if (!timestamp) return 'N/A';
-  return format(timestamp.toDate(), 'hh:mm a');
+  // Firestore timestamps can be either objects with seconds/nanoseconds, or Date objects after being processed.
+  const date = timestamp.toDate ? timestamp.toDate() : timestamp;
+  return format(date, 'hh:mm a');
 };
 
 const formatLogForExport = (log: SleepLog): string => {
@@ -31,18 +34,22 @@ const formatLogForExport = (log: SleepLog): string => {
   let output = `Sleep Log for: ${format(new Date(date), 'eeee, MMMM do, yyyy')}\n`;
   output += `========================================\n`;
   output += `  - Alcohol Consumed: ${alcohol_consumed ? 'Yes' : 'No'}\n`;
-  output += `  - Used Alarm: ${sleep_metrics.used_alarm ? 'Yes' : 'No'}\n`;
-  output += `  - Sleep Quality: ${sleep_metrics.sleep_quality_rating}/5\n\n`;
+  output += `  - Used Alarm: ${sleep_metrics?.used_alarm ? 'Yes' : 'No'}\n`;
+  output += `  - Sleep Quality: ${sleep_metrics?.sleep_quality_rating}/5\n\n`;
 
   const allEvents = [
     { time: timestamps.in_bed, label: 'In Bed' },
     { time: timestamps.lights_out, label: 'Lights Out' },
-    ...events.map(e => ({ time: e.time, label: e.type.replace('_', ' ') })),
+    ...(events || []).map(e => ({ time: e.time, label: e.type.replace('_', ' ') })),
     { time: timestamps.wake_up_morning, label: 'Woke Up' },
     { time: timestamps.out_of_bed, label: 'Out of Bed' },
   ]
   .filter(e => e.time)
-  .sort((a, b) => a.time.seconds - b.time.seconds);
+  .sort((a, b) => {
+      const timeA = a.time.seconds || a.time;
+      const timeB = b.time.seconds || b.time;
+      return timeA - timeB;
+  });
   
   output += `Timeline:\n`;
   allEvents.forEach(event => {
@@ -54,18 +61,23 @@ const formatLogForExport = (log: SleepLog): string => {
 
 export function AllLogs({ onBack }: AllLogsProps) {
   const { user } = useAuth();
+  const firestore = useFirestore();
   const [logs, setLogs] = useState<SleepLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCopied, setIsCopied] = useState(false);
   const { toast } = useToast();
 
   useEffect(() => {
-    if (user) {
-      getAllSleepLogs(user.uid)
+    if (user && firestore) {
+      getAllSleepLogs(firestore, user.uid)
         .then(setLogs)
+        .catch(err => {
+            console.error(err);
+            toast({ variant: "destructive", title: "Could not load logs."})
+        })
         .finally(() => setIsLoading(false));
     }
-  }, [user]);
+  }, [user, firestore, toast]);
 
   const exportText = useMemo(() => {
     return logs.map(formatLogForExport).join('');

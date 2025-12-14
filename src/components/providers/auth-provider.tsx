@@ -1,9 +1,10 @@
 'use client';
 
-import { auth } from '@/lib/firebase';
+import { useUser } from '@/firebase';
 import { onAuthStateChanged, signInAnonymously, User } from 'firebase/auth';
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
+import { useAuth as useFirebaseAuth } from '@/firebase';
 
 interface AuthContextType {
   user: User | null;
@@ -13,30 +14,33 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({ user: null, loading: true });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user: firebaseUser, isUserLoading: firebaseLoading } = useUser();
+  const auth = useFirebaseAuth();
+  const [user, setUser] = useState<User | null>(firebaseUser);
+  const [loading, setLoading] = useState(firebaseLoading);
+
+  useEffect(() => {
+    if (!firebaseLoading) {
+      if (firebaseUser) {
+        setUser(firebaseUser);
+        setLoading(false);
+      } else {
+        signInAnonymously(auth).catch((error) => {
+          console.error('Anonymous sign-in failed:', error);
+          setLoading(false);
+        });
+      }
+    }
+  }, [firebaseUser, firebaseLoading, auth]);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      if (currentUser) {
-        setUser(currentUser);
-        setLoading(false);
-      } else {
-        signInAnonymously(auth)
-          .then((userCredential) => {
-            setUser(userCredential.user);
-          })
-          .catch((error) => {
-            console.error('Anonymous sign-in failed:', error);
-          })
-          .finally(() => {
-            setLoading(false);
-          });
-      }
+      setUser(currentUser);
+      setLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [auth]);
 
   if (loading) {
     return (

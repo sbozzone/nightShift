@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { addSleepEvent, updateLogTimestamp } from '@/lib/db';
 import { Droplet, EyeOff, Sunrise, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useFirestore } from '@/firebase';
+import { useAuth } from '@/components/providers/auth-provider';
 
 interface SleepingScreenProps {
   logId: string;
@@ -14,10 +16,13 @@ interface SleepingScreenProps {
 export function SleepingScreen({ logId, onWakeUp }: SleepingScreenProps) {
   const [isWakingUp, setIsWakingUp] = useState(false);
   const { toast } = useToast();
+  const firestore = useFirestore();
+  const { user } = useAuth();
 
   const handleEvent = async (eventType: 'urination' | 'insomnia_awake') => {
+    if(!user) return;
     try {
-      await addSleepEvent(logId, eventType);
+      await addSleepEvent(firestore, user.uid, logId, eventType);
       toast({
         title: `${eventType === 'urination' ? 'Toilet trip' : 'Insomnia'} logged`,
         description: `Timestamp saved at ${new Date().toLocaleTimeString()}`,
@@ -33,9 +38,10 @@ export function SleepingScreen({ logId, onWakeUp }: SleepingScreenProps) {
   };
 
   const handleWakeUp = async () => {
+    if(!user) return;
     setIsWakingUp(true);
     try {
-      await updateLogTimestamp(logId, 'wake_up_morning');
+      await updateLogTimestamp(firestore, user.uid, logId, 'wake_up_morning');
       onWakeUp();
     } catch (error) {
       console.error('Failed to log wake up time:', error);

@@ -9,6 +9,9 @@ import type { SleepLog } from '@/types/sleep-log';
 import { AlarmClock, DoorOpen, Loader2 } from 'lucide-react';
 import { StarRating } from '../ui/StarRating';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../ui/card';
+import { useFirestore } from '@/firebase';
+import { useAuth } from '@/components/providers/auth-provider';
+
 
 interface MorningScreenProps {
   logId: string;
@@ -19,15 +22,21 @@ export function MorningScreen({ logId, onFinish }: MorningScreenProps) {
   const [usedAlarm, setUsedAlarm] = useState(false);
   const [sleepQuality, setSleepQuality] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  const firestore = useFirestore();
+  const { user } = useAuth();
 
   const handleFinish = async () => {
+    if (!user) {
+      alert('User not authenticated.');
+      return;
+    }
     if (sleepQuality === 0) {
       alert('Please rate your sleep quality.');
       return;
     }
     setIsLoading(true);
     try {
-      const finishedLog = await finishLog(logId, usedAlarm, sleepQuality);
+      const finishedLog = await finishLog(firestore, user.uid, logId, usedAlarm, sleepQuality);
       onFinish(finishedLog);
     } catch (error) {
       console.error('Failed to finish log:', error);

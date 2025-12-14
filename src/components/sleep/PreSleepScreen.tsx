@@ -8,6 +8,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { startNewLog } from '@/lib/db';
 import { Bed, Wine, History, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { useFirestore } from '@/firebase';
 
 interface PreSleepScreenProps {
   onLogStarted: (logId: string) => void;
@@ -16,17 +17,18 @@ interface PreSleepScreenProps {
 
 export function PreSleepScreen({ onLogStarted, onViewAllLogs }: PreSleepScreenProps) {
   const { user } = useAuth();
+  const firestore = useFirestore();
   const [alcoholConsumed, setAlcoholConsumed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const handleStartLog = async () => {
-    if (!user) {
-      alert('Authentication not ready. Please wait.');
+    if (!user || !firestore) {
+      alert('Authentication or database not ready. Please wait.');
       return;
     }
     setIsLoading(true);
     try {
-      const newLogId = await startNewLog(user.uid, alcoholConsumed);
+      const newLogId = await startNewLog(firestore, user.uid, alcoholConsumed);
       onLogStarted(newLogId);
     } catch (error) {
       console.error('Failed to start new log:', error);

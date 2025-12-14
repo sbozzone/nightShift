@@ -1,10 +1,12 @@
 'use client';
-import { db } from '@/lib/firebase';
+import { 
+  addDocumentNonBlocking, 
+  updateDocumentNonBlocking,
+} from '@/firebase/non-blocking-updates';
+import { useFirestore } from '@/firebase';
 import type { SleepLog, SleepEvent, SleepEventType } from '@/types/sleep-log';
 import {
   doc,
-  addDoc,
-  updateDoc,
   collection,
   serverTimestamp,
   arrayUnion,
@@ -13,10 +15,13 @@ import {
   query,
   where,
   orderBy,
-  Timestamp
+  Timestamp,
+  Firestore,
+  addDoc
 } from 'firebase/firestore';
 
-export const startNewLog = async (userId: string, alcohol_consumed: boolean): Promise<string> => {
+// This function needs the db instance. Let's make the components pass it in.
+export const startNewLog = async (db: Firestore, userId: string, alcohol_consumed: boolean): Promise<string> => {
   const newLog: Omit<SleepLog, 'id'> = {
     userId,
     alcohol_consumed,
@@ -25,30 +30,31 @@ export const startNewLog = async (userId: string, alcohol_consumed: boolean): Pr
     events: [],
     sleep_metrics: {},
   };
-  const docRef = await addDoc(collection(db, 'sleep_logs'), newLog);
+  // Using addDoc directly because we need the ID back.
+  const docRef = await addDoc(collection(db, 'users', userId, 'sleep_logs'), newLog);
   return docRef.id;
 };
 
-export const updateLogTimestamp = async (logId: string, field: 'lights_out' | 'wake_up_morning' | 'out_of_bed') => {
-  const logRef = doc(db, 'sleep_logs', logId);
-  await updateDoc(logRef, {
+export const updateLogTimestamp = async (db: Firestore, userId: string, logId: string, field: 'lights_out' | 'wake_up_morning' | 'out_of_bed') => {
+  const logRef = doc(db, 'users', userId, 'sleep_logs', logId);
+  updateDocumentNonBlocking(logRef, {
     [`timestamps.${field}`]: serverTimestamp(),
   });
 };
 
-export const addSleepEvent = async (logId: string, type: SleepEventType) => {
-  const logRef = doc(db, 'sleep_logs', logId);
-  const newEvent: SleepEvent = {
+export const addSleepEvent = async (db: Firestore, userId: string, logId: string, type: SleepEventType) => {
+  const logRef = doc(db, 'users', userId, 'sleep_logs', logId);
+  const newEvent: Omit<SleepEvent, 'id' | 'sleepLogId'> = {
     type,
     time: serverTimestamp() as Timestamp,
   };
-  await updateDoc(logRef, {
+  updateDocumentNonBlocking(logRef, {
     events: arrayUnion(newEvent),
   });
 };
 
-export const finishLog = async (logId: string, used_alarm: boolean, sleep_quality_rating: number) => {
-  const logRef = doc(db, 'sleep_logs', logId);
+export const finishLog = async (db: Firestore, userId: string, logId: string, used_alarm: boolean, sleep_quality_rating: number) => {
+  const logRef = doc(db, 'users', userId, 'sleep_logs', logId);
   await updateDoc(logRef, {
     'timestamps.out_of_bed': serverTimestamp(),
     'sleep_metrics.used_alarm': used_alarm,
@@ -58,8 +64,8 @@ export const finishLog = async (logId: string, used_alarm: boolean, sleep_qualit
   return { id: finishedDoc.id, ...finishedDoc.data() } as SleepLog;
 };
 
-export const getSleepLog = async(logId: string) : Promise<SleepLog | null> => {
-    const logRef = doc(db, 'sleep_logs', logId);
+export const getSleepLog = async(db: Firestore, userId: string, logId: string) : Promise<SleepLog | null> => {
+    const logRef = doc(db, 'users', userId, 'sleep_logs', logId);
     const docSnap = await getDoc(logRef);
     if(docSnap.exists()){
         return {id: docSnap.id, ...docSnap.data()} as SleepLog
@@ -68,9 +74,9 @@ export const getSleepLog = async(logId: string) : Promise<SleepLog | null> => {
 }
 
 
-export const getAllSleepLogs = async (userId: string): Promise<SleepLog[]> => {
-  const logsCollection = collection(db, 'sleep_logs');
-  const q = query(logsCollection, where('userId', '==', userId), orderBy('date', 'desc'));
+export const getAllSleepLogs = async (db: Firestore, userId: string): Promise<SleepLog[]> => {
+  const logsCollection = collection(db, 'users', userId, 'sleep_logs');
+  const q = query(logsCollection, orderBy('date', 'desc'));
   const querySnapshot = await getDocs(q);
   const logs: SleepLog[] = [];
   querySnapshot.forEach((doc) => {
