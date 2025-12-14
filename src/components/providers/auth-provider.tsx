@@ -28,7 +28,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [loading, user, userError, auth]);
 
-  if (loading) {
+  if (loading || (!user && !userError)) {
     return <NoctisSplashScreen />;
   }
 
