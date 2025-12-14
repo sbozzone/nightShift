@@ -8,7 +8,7 @@ import { useAuth } from '@/components/providers/auth-provider';
 import { getAllSleepLogs } from '@/lib/db';
 import type { SleepLog, SleepEvent } from '@/types/sleep-log';
 import { format } from 'date-fns';
-import { Loader2, ArrowLeft, Clipboard, Check } from 'lucide-react';
+import { Loader2, ArrowLeft, Clipboard, Check, LineChart } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -20,6 +20,7 @@ import { useFirestore } from '@/firebase';
 
 interface AllLogsProps {
   onBack: () => void;
+  onShowInsights: () => void;
 }
 
 const formatTime = (timestamp: any) => {
@@ -59,7 +60,7 @@ const formatLogForExport = (log: SleepLog): string => {
   return output + '\n';
 }
 
-export function AllLogs({ onBack }: AllLogsProps) {
+export function AllLogs({ onBack, onShowInsights }: AllLogsProps) {
   const { user } = useAuth();
   const firestore = useFirestore();
   const [logs, setLogs] = useState<SleepLog[]>([]);
@@ -128,10 +129,16 @@ export function AllLogs({ onBack }: AllLogsProps) {
               </Accordion>
             </ScrollArea>
           )}
-          <Button onClick={copyToClipboard} disabled={logs.length === 0}>
-            {isCopied ? <Check className="mr-2 h-5 w-5" /> : <Clipboard className="mr-2 h-5 w-5" />}
-            {isCopied ? 'Copied!' : 'Copy All Logs for Doctor'}
-          </Button>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Button onClick={copyToClipboard} disabled={logs.length === 0} className="flex-1">
+              {isCopied ? <Check className="mr-2 h-5 w-5" /> : <Clipboard className="mr-2 h-5 w-5" />}
+              {isCopied ? 'Copied!' : 'Copy for Doctor'}
+            </Button>
+             <Button onClick={onShowInsights} disabled={logs.length === 0} className="flex-1">
+              <LineChart className="mr-2 h-5 w-5" />
+              Clinical Insights
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

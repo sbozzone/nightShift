@@ -8,8 +8,9 @@ import { SleepingScreen } from '@/components/sleep/SleepingScreen';
 import { MorningScreen } from '@/components/sleep/MorningScreen';
 import { SleepSummary } from '@/components/sleep/SleepSummary';
 import { AllLogs } from '@/components/sleep/AllLogs';
+import { ClinicalInsightsDashboard } from '@/components/dashboard/ClinicalInsightsDashboard';
 
-export type SleepState = 'PRE_SLEEP' | 'IN_BED' | 'SLEEPING' | 'AWAKE_MORNING' | 'POST_SLEEP_SUMMARY' | 'ALL_LOGS';
+export type SleepState = 'PRE_SLEEP' | 'IN_BED' | 'SLEEPING' | 'AWAKE_MORNING' | 'POST_SLEEP_SUMMARY' | 'ALL_LOGS' | 'CLINICAL_INSIGHTS';
 
 export default function Home() {
   const [sleepState, setSleepState] = useState<SleepState>('PRE_SLEEP');
@@ -48,6 +49,14 @@ export default function Home() {
     setSleepState('PRE_SLEEP');
   }
 
+  const handleViewInsights = () => {
+    setSleepState('CLINICAL_INSIGHTS');
+  }
+
+  const handleBackToLogs = () => {
+    setSleepState('ALL_LOGS');
+  }
+
   const renderContent = () => {
     switch (sleepState) {
       case 'PRE_SLEEP':
@@ -61,7 +70,9 @@ export default function Home() {
       case 'POST_SLEEP_SUMMARY':
         return currentLog ? <SleepSummary log={currentLog} onNewDay={handleStartNewDay} onViewAllLogs={handleViewAllLogs} /> : null;
       case 'ALL_LOGS':
-        return <AllLogs onBack={handleBackToStart} />;
+        return <AllLogs onBack={handleBackToStart} onShowInsights={handleViewInsights} />;
+      case 'CLINICAL_INSIGHTS':
+        return <ClinicalInsightsDashboard onBack={handleBackToLogs} />;
       default:
         return <PreSleepScreen onLogStarted={handleNewLog} onViewAllLogs={handleViewAllLogs} />;
     }
